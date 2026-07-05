@@ -21,6 +21,7 @@
 code.
 
 **What happened:**
+
 - Read the brief twice; identified that the real evaluation targets are judgement, scope
   discipline and the 3-hour cap itself — not feature count.
 - Ran an LLM-assisted benchmark of the current market (Bitly, TinyURL, Short.io, Dub) to map
@@ -39,8 +40,9 @@ code.
   not validate it). It caught real issues: a normalization rule that would have dropped URL
   fragments on redirect, fault injection placed in middleware where it cannot intercept
   background tasks, an unsupported claim about competitor behaviour, and — most importantly —
-  scope inflation that would have violated the brief's own top rule. Cut bulk creation and the
-  dedup implementation in response; both survive as written specs.
+  scope inflation that would have violated the brief's own top rule. Deferred bulk creation and
+  the dedup implementation from the initial build; bulk creation was later added as a post-build
+  extension while dedup remained a written spec.
 
 **Deliverables:** `DESIGN.md` (spec + rationale), `BENCHMARK.md` (market analysis and decision
 justification), a build brief for the coding agent.
@@ -60,6 +62,7 @@ paper.
 ## Phase 2 — Build, layer by layer (budget 60 min · actual ~60 min) ✅
 
 Built in dependency order, verifying each layer against `DESIGN.md` before the next:
+
 - **config + database + models + schemas** — settings from env, engine behind `get_db`, two
   ORM tables (verbatim URL, hashed IP), Pydantic v2 models with OpenAPI examples. Verified:
   tables create, schemas validate.
@@ -81,7 +84,7 @@ Checkpoint: smoke test of every endpoint green — `201` shorten, `302` redirect
 - Implemented the full suite from `DESIGN.md §12` across `test_shorten.py`, `test_redirect.py`,
   `test_errors.py` (invalid-URL parametrised over 3 dangerous/malformed schemes). Per-test
   isolation via a throwaway SQLite file + fresh app per test (`conftest.py`). **12 passed.**
-- Honesty check done: stood up a deliberately naive *synchronous* redirect that writes the
+- Honesty check done: stood up a deliberately naive _synchronous_ redirect that writes the
   click inline; under `CHAOS_ANALYTICS_ERROR_RATE=1.0` it returns **500**, confirming
   `test_redirect_survives_chaos` guards a real regression rather than a tautology.
 
@@ -117,8 +120,8 @@ redirect (`302` + `no-store` + UTM merge + best-effort background clicks), stats
 ready/metrics, per-IP rate limiting, pseudonymised IPs, and the in-service chaos hook with a
 proven latency-isolation property. 12/12 tests green.
 
-**Deliberately not shipped (specs kept):** bulk creation and the `dedup` flag — both remain
-written designs, not code, per the time-box.
+**Deliberately not shipped in the initial build (specs kept):** the `dedup` flag; bulk creation
+was added later as a post-build extension.
 
 **First hour of a fourth hour would have been:** wire the `Repository` to a Postgres/Redis
 implementation to retire the single-process caveat, then add the 409-in-flight idempotency case
@@ -129,20 +132,19 @@ that a shared store makes meaningful.
 ## Deviations log (continued)
 
 | When | What changed | Why |
-|---|---|---|
-| Phase 2 | Added `metrics.py` beyond the §10 list | `/metrics` counters needed a thread-safe home; kept tiny and separate rather than smuggled into middleware |
-| Phase 2 | URL typed as `str`, validated in the service (not Pydantic `HttpUrl` on the model) | `HttpUrl` canonicalises (adds a trailing slash), which would break the verbatim-URL contract; explicit validation also yields the spec's `400` instead of Pydantic's `422` |
-| Post-build review | Fixed: access logs printed `request_id: "-"` — the middleware reset the contextvar before emitting the log line | The access line is the anchor other logs correlate against; caught by re-reading the Phase 4 demo output, verified fixed. Also ran a full §7 error-matrix sweep (11/11 conform, incl. deactivated→410 which the pytest suite doesn't cover) |
-| Post-build (requested) | Added `DELETE /{code}` link deactivation — beyond the original §2 scope | Cheap and low-risk because the groundwork existed: `is_active` column + `resolve()`'s `410`-on-inactive were already built and tested, so only the write path was new (repo `set_link_active`, service `deactivate_link`, DELETE route). Naturally idempotent → no Idempotency-Key machinery. Shares `/{code}` with the redirect but on DELETE, so no catch-all shadowing. 3 tests added; suite now 15/15 |
-| Post-build (requested) | Added `POST /shorten/bulk` — the previously-descoped bulk feature, built as the **transactional / all-or-nothing** variant | Chose the atomic corner of the atomicity–idempotency–partial-success trilemma so the existing idempotency store works unchanged (an atomic batch a crash rolls back to zero can be safely retried under one key). Validate-all-first → `400` with per-index errors and zero writes; `413` over `MAX_BULK`; collision handling is **Option A** (pre-generate distinct codes + whole-batch retry) chosen for MVP simplicity over the more chaos-resilient per-row SAVEPOINT (Option B), which stays the documented scale-up. New repo method `create_links_bulk` (atomic `add_all`+single commit) leaves the single-item path untouched. 4 tests incl. a storage-level atomicity check (0 rows after a rejected batch); suite now 19/19 |
-| Post-build (requested) | Battle-tested the running service under concurrent load + fault injection; results in [`BATTLE_TEST.md`](BATTLE_TEST.md), harness in `scripts/battle_test.py` | **Headline finding:** redirect latency isolation holds sequentially and below ~c20, but **collapsed at c40** (p99 ≈ 30 s, `500`s) — root cause is the click-write sharing the 15-slot connection pool + SQLite lock with the critical path. All documented single-process boundaries reproduced (in-flight idempotency race → 3 links; `--workers 4` → 20 links / 0×`429`). Failure-status isolation, adversarial/verbatim, readiness `503`, bulk atomicity all held. Creates scaled fine (400 concurrent, all `201`) |
-| Post-battle-test (requested) | Applied 3 fixes for the findings | (1) SQLite **WAL + busy_timeout** per connection, (2) fail-fast **`pool_timeout`** (`DB_POOL_TIMEOUT`, default 10 s) mapped to a retryable **`503`**, (3) **`5xx` now counted in `/metrics`**. Re-validated: c40 collapse **gone** (p99 30 s → **124 ms**, 0 errors); c150 saturation now **fails fast** (`302`+`503`, no `500`/hang) with errors counted. Corrected an earlier flawed "WAL didn't help" claim — WAL was set on the file, not per-connection, without busy_timeout. Residual threadpool ceiling at extreme concurrency stays the out-of-process-analytics `NEXT`. 2 regression tests added; suite **21/21** |
+| --- | --- | --- |
+| Phase 2 | Added `metrics.py` beyond the §10 list. | `/metrics` counters needed a thread-safe home and stayed separate from middleware. |
+| Phase 2 | Typed URLs as `str` and validated them in the service. | This preserved the verbatim URL contract and returned the spec's `400` instead of Pydantic's `422`. |
+| Post-build review | Fixed access-log `request_id` reporting. | The middleware had been resetting the context variable too early; the fix was confirmed by re-checking the Phase 4 demo output. |
+| Post-build (requested) | Added `DELETE /{code}` link deactivation. | The groundwork already existed, so this was a cheap and low-risk extension with no idempotency machinery. |
+| Post-build (requested) | Added `POST /shorten/bulk` as a transactional all-or-nothing batch endpoint. | The batch path was built around atomic validation-first behavior so failed batches roll back cleanly and the existing idempotency model stays intact. |
+| Post-build (requested) | Battle-tested the service under load and fault injection. | The findings were captured in [`BATTLE_TEST.md`](BATTLE_TEST.md) and led to concrete resilience fixes. |
+| Post-battle-test (requested) | Applied three resilience fixes. | WAL + busy timeout, a fail-fast pool timeout mapped to `503`, and counting `5xx` in `/metrics` removed the earlier collapse under load. |
 
 ---
 
 ## Deviations log
 
 | When | What changed | Why |
-|---|---|---|
-| Phase 0 | Cut bulk + dedup implementation from scope | Adversarial review flagged scope inflation against the brief's hard cap; kept both as written specs |
-| _(fill as they happen)_ | | |
+| --- | --- | --- |
+| Phase 0 | Deferred bulk and dedup implementation from the initial scope. | The adversarial review flagged scope inflation against the brief's hard cap; dedup remained a written spec and bulk was added later as a post-build extension. |

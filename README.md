@@ -6,7 +6,7 @@ features: the redirect is the critical path, click analytics run off it on a bes
 and a built-in chaos toggle lets you prove the two are decoupled.
 
 The scope, status codes and data model are specified in [`DESIGN.md`](DESIGN.md); the market
-analysis and the *why* behind each decision are in [`BENCHMARK.md`](BENCHMARK.md); the
+analysis and the _why_ behind each decision are in [`BENCHMARK.md`](BENCHMARK.md); the
 hour-by-hour build log is in [`TIMELINE.md`](TIMELINE.md).
 
 ---
@@ -167,7 +167,7 @@ curl -I http://localhost:8000/<code>
 #    and /metrics errors increments — the visitor never notices.
 ```
 
-*Honest framing:* because background tasks run after the response is sent, part of this is a
+_Honest framing:_ because background tasks run after the response is sent, part of this is a
 framework guarantee. What the test `test_redirect_survives_chaos` actually pins down is the
 **regression**: nobody can re-couple analytics into the response path with a naive synchronous
 write that would `500` the redirect.
@@ -199,17 +199,17 @@ regression guard.
 
 All via environment variables (defaults in parentheses):
 
-| Variable | Purpose |
-|---|---|
-| `BASE_URL` (`http://localhost:8000`) | Origin used to build `short_url` values. |
+| Variable                                    | Purpose                                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `BASE_URL` (`http://localhost:8000`)        | Origin used to build `short_url` values.                                                                                  |
 | `DATABASE_URL` (`sqlite:///./shortener.db`) | SQLAlchemy URL; swap for Postgres in prod. SQLite runs in WAL mode with a busy timeout for better read/write concurrency. |
-| `DB_POOL_TIMEOUT` (`10`) | Seconds to wait for a pooled DB connection before shedding load with a retryable `503`. |
-| `IDEMPOTENCY_TTL` (`86400`) | Seconds a cached Idempotency-Key response is replayable. |
-| `RATE_LIMIT_PER_MINUTE` (`60`) | Per-IP request cap before `429`. |
-| `MAX_BULK` (`100`) | Largest batch `POST /shorten/bulk` accepts before `413`. |
-| `IP_HASH_SALT` (`dev-only-insecure-salt`) | **Set a real secret in production** — a known salt lets an attacker re-identify IPs. |
-| `CHAOS_ANALYTICS_ERROR_RATE` (`0.0`) | Injected analytics failure probability. |
-| `CHAOS_ANALYTICS_LATENCY_MS` (`0`) | Injected analytics latency. |
+| `DB_POOL_TIMEOUT` (`10`)                    | Seconds to wait for a pooled DB connection before shedding load with a retryable `503`.                                   |
+| `IDEMPOTENCY_TTL` (`86400`)                 | Seconds a cached Idempotency-Key response is replayable.                                                                  |
+| `RATE_LIMIT_PER_MINUTE` (`60`)              | Per-IP request cap before `429`.                                                                                          |
+| `MAX_BULK` (`100`)                          | Largest batch `POST /shorten/bulk` accepts before `413`.                                                                  |
+| `IP_HASH_SALT` (`dev-only-insecure-salt`)   | **Set a real secret in production** — a known salt lets an attacker re-identify IPs.                                      |
+| `CHAOS_ANALYTICS_ERROR_RATE` (`0.0`)        | Injected analytics failure probability.                                                                                   |
+| `CHAOS_ANALYTICS_LATENCY_MS` (`0`)          | Injected analytics latency.                                                                                               |
 
 > **Single-process by design.** The idempotency store, rate limiter and metrics counters live
 > in process memory; they are correct only under one worker. `uvicorn --workers N` gives each
@@ -221,10 +221,11 @@ All via environment variables (defaults in parentheses):
 ## Design notes
 
 I sized the scope to the 3-hour cap on purpose: a small core done properly, plus a written
-design for what I cut (bulk creation, URL deduplication) rather than a rushed implementation of
-it. SQLite by default guarantees friction-free evaluation; the storage layer is abstracted
-(`Repository`) so Postgres/Redis is a drop-in. Click recording is best-effort and decoupled from
-the redirect; a fault-injection hook plus a test guard against ever coupling them back, and
+design for what remains out of the initial MVP (URL deduplication), while bulk creation was
+added later as a post-build extension. SQLite by default guarantees friction-free evaluation;
+the storage layer is abstracted (`Repository`) so Postgres/Redis is a drop-in. Click recording
+is best-effort and decoupled from the redirect; a fault-injection hook plus a test guard against
+ever coupling them back, and
 injected analytics latency demonstrably leaves redirect latency flat. The redirect is a `302`
 (not `301`) so clicks stay observable, with `Cache-Control: no-store`. Codes are random base62
 (non-enumerable) with retry on collision. Safe retries use an optional `Idempotency-Key` header
@@ -232,6 +233,6 @@ injected analytics latency demonstrably leaves redirect latency flat. The redire
 truncated hash) — data minimisation, not a GDPR exemption claim. All in-memory state is
 single-process by design; Redis is the drop-in beyond that.
 
-**With more time:** bulk creation; opt-in URL deduplication (designed in `DESIGN.md`); custom
+**With more time:** further bulk hardening; opt-in URL deduplication (designed in `DESIGN.md`); custom
 slugs and domains; anti-phishing blocklist; geo enrichment; Postgres/Redis and distributed code
 generation; an analytics dashboard; end-to-end async.

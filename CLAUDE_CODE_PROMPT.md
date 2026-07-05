@@ -10,17 +10,18 @@
 
 You are building a small, production-minded MVP URL shortener in **Python 3.11+ with FastAPI**,
 following `DESIGN.md` exactly. `DESIGN.md` is authoritative for scope, endpoints, status codes,
-data model and the idempotency model (D6). `BENCHMARK.md` explains *why* those decisions were
+data model and the idempotency model (D6). `BENCHMARK.md` explains _why_ those decisions were
 made — read it so your code comments reflect the same reasoning. This is an MVP under a hard
 3-hour spirit: a small core done properly, honest about what is deliberately left out. Scope
-discipline is part of what is being graded. Do **not** add features beyond `DESIGN.md §2` —
-in particular do NOT implement bulk creation or the `dedup` flag; both are *specified but
-descoped* (D6c, §14). If you think of an improvement, leave a `# NEXT:` comment instead of
-implementing it.
+discipline is part of what is being graded. Do **not** add features beyond `DESIGN.md §2`
+except for the documented post-build bulk-creation extension; the `dedup` flag remains
+_specified but descoped_ (D6c, §14). If you think of an improvement, leave a `# NEXT:` comment
+instead of implementing it.
 
 ## What to build
 
 Implement exactly the v1 scope in `DESIGN.md`:
+
 - `POST /shorten` → `201` with `{code, short_url, expires_at}`; a **new code per call** (D6a);
   safe retries via an optional **`Idempotency-Key` header** that caches and **replays the
   original response verbatim** (including the `201`) and returns `422` if the same key arrives
@@ -54,29 +55,29 @@ the engine is swappable.
 
 Documentation quality is graded. Follow these rules everywhere:
 
-- **Explain the *why*, never the *how*.** The code already shows *how*. Comments and docstrings
+- **Explain the _why_, never the _how_.** The code already shows _how_. Comments and docstrings
   must justify decisions: why best-effort here, why a retry there, why this status code, why
   `Cache-Control: no-store` on the redirect. A comment that restates the code (`# increment i`)
   is worse than no comment. If a line is obvious, say nothing.
 - **Google-style docstrings, PEP 257 compliant**, on every module, class, and public function.
   Module docstrings state the module's responsibility and its key design rationale in two or
   three sentences. Function docstrings use `Args:`, `Returns:`, `Raises:` sections where
-  relevant, but lead with a one-line summary of the function's *purpose*.
+  relevant, but lead with a one-line summary of the function's _purpose_.
 - **Full type hints (PEP 484)** on every signature; **PEP 8** formatting throughout.
 - **Comments must be self-contained. Do NOT reference `DESIGN.md`, `BENCHMARK.md`, or the
   D-tags (D1, D6c, …) from code.** Those are internal, unversioned artifacts: a reference to
   them rots the moment a decision is renumbered and is meaningless to anyone reading the code
-  without that exact file open. Inline the *reasoning itself* instead, so it travels with the
+  without that exact file open. Inline the _reasoning itself_ instead, so it travels with the
   code. Write `# Best-effort by design: a failing analytics write must never degrade the
-  redirect, the one contract this service must keep.` — never `# ... (DESIGN.md D1)`.
-- **Exception:** referencing a *stable, external* standard is encouraged where it justifies a
+redirect, the one contract this service must keep.` — never `# ... (DESIGN.md D1)`.
+- **Exception:** referencing a _stable, external_ standard is encouraged where it justifies a
   choice — an RFC, a CVE, a ticket ID, or a well-known API convention. For example,
   `# Idempotency-Key semantics follow the Stripe model: replay the first response, 422 on body
-  mismatch.` is good, because it points to a durable spec rather than an internal doc.
+mismatch.` is good, because it points to a durable spec rather than an internal doc.
 - Where something was deliberately cut for the time-box, mark it `# NEXT: <what and why>` so the
   reviewer can see the boundary was a choice. Required `# NEXT:` notes at minimum: Redis for the
   idempotency store and rate limiter (all in-memory state is single-process only), the 409
-  in-flight case, bulk creation, and the dedup flag with its `(owner, url_hash)` multi-tenant key.
+  in-flight case, and the dedup flag with its `(owner, url_hash)` multi-tenant key.
 
 Example of the expected docstring/comment tone:
 
@@ -102,6 +103,7 @@ def record_click(link_id: int, request: Request) -> None:
 FastAPI generates an OpenAPI schema automatically and serves **Swagger UI at `/docs`** and
 **ReDoc at `/redoc`** with no extra dependency — use this instead of hand-rolling anything.
 Make the generated docs genuinely useful:
+
 - Set app-level `title`, `description`, `version`, and organise routes with `tags`
   (e.g. `links`, `operations`).
 - On every route give an explicit `status_code`, a `response_model`, and a `summary` plus a
@@ -140,7 +142,7 @@ stating the invariant it protects.
 
 - Python 3.11+, FastAPI, no external services, SQLite by default.
 - `uvicorn app.main:app` starts cleanly on a fresh machine with only `pip install -r
-  requirements.txt`.
+requirements.txt`.
 - All tests pass. `/docs` renders with examples. The chaos toggle demonstrably leaves the
   redirect green (and its latency flat) while failing or slowing analytics.
 - Every module has a docstring explaining its responsibility and rationale; no comment merely

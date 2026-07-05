@@ -138,16 +138,13 @@ free and adds a meaningful state and status code to the system. QR generation is
 against a mature library yet is visually compelling in a demonstration and is bundled even in
 threadbare free tiers, which signals real demand. UTM handling is the connective tissue between
 link creation and the analytics the category revolves around. Bulk creation, although it
-reflects the operational reality that links are often minted at scale, was ultimately cut in a
-deliberate act of time-box discipline: the brief is explicit that respecting the three-hour cap
-matters more than breadth, and bulk was the feature whose interview value was lowest per unit
-of time once its interactions with partial success and idempotency were priced in. It survives
-as a specified roadmap item rather than a rushed implementation. Conversely, the features
-excluded from the start, such as custom domains, per-user authentication, geo and device
-targeting and conversion tracking, were excluded not because they lack value but because each
-one carries configuration and infrastructure weight disproportionate to a three-hour box, and
-naming them explicitly as roadmap items demonstrates that the omission is a judgement rather
-than an oversight.
+reflects the operational reality that links are often minted at scale, was initially deferred
+in the first pass to preserve focus on the core redirect/analytics path; it was later added as
+a post-build extension once the MVP was stable. Conversely, the features excluded from the
+start, such as custom domains, per-user authentication, geo and device targeting and conversion
+tracking, were excluded not because they lack value but because each one carries configuration
+and infrastructure weight disproportionate to a three-hour box, and naming them explicitly as
+roadmap items demonstrates that the omission is a judgement rather than an oversight.
 
 ## 5. Justifying the harder design decisions
 
