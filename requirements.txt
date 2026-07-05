@@ -1,0 +1,17 @@
+# Runtime and test dependencies for the URL shortener.
+#
+# Versions are pinned to a compatible minor line ("pinned-enough"): tight enough that a fresh
+# `pip install -r requirements.txt` is reproducible, loose enough to pick up patch fixes. No
+# external service clients appear here by design — the MVP runs on SQLite alone, so the whole
+# stack installs and boots with a single command.
+
+fastapi>=0.110,<1.0
+uvicorn[standard]>=0.29,<1.0
+pydantic>=2.6,<3.0
+SQLAlchemy>=2.0,<3.0
+qrcode[pil]>=7.4,<9.0
+
+# Test-only. Kept in the same file to keep first-run setup to one command; in a larger project
+# these would move to a separate requirements-dev.txt / extras group.
+pytest>=8.0,<9.0
+httpx>=0.27,<1.0

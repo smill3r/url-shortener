@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# SQLite databases and WAL sidecar files (created at runtime; state, not source)
+*.db
+*.db-wal
+*.db-shm
+
+# Test / tooling caches
+.pytest_cache/
+.coverage
+
+# OS
+.DS_Store
